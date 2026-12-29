@@ -13,6 +13,7 @@
  */
 
 const ROUTES = {
+  '/lightpost': 'https://lightpost-studio.pages.dev',
   '/cutting-board': 'https://private-beta-kit.film-room-portal.pages.dev',
   '/yawn': 'https://yawn-site.pages.dev',
 };
@@ -79,7 +80,23 @@ export default {
       if (!type.includes('text/html')) return res;
 
       const out = new Response(res.body, res);
-      return new HTMLRewriter()
+      const html = new HTMLRewriter();
+      // Preserve the original artifact facts, source, checksums and download links.
+      if (prefix === '/cutting-board' && rest === '/' && res.ok) {
+        html.on('title', { element(el) { el.setInnerContent('Older downloads | Cutting Board and Film Room'); } })
+          .on('header.site-header, main > section:not(#install), meta[property^="og:"], meta[name="description"], meta[name^="twitter:"]', {
+            element(el) { el.remove(); },
+          })
+          .on('head', { element(el) { el.append('<meta name="robots" content="noindex">', { html: true }); } })
+          .on('#install-heading', { element(el) { el.setInnerContent('Older downloads'); el.tagName = 'h1'; } })
+          .on('#install .artifact-panel a.button-primary', { element(el) {
+            el.setAttribute('class', 'button button-secondary');
+          } })
+          .on('#install header > p', { element(el) {
+            el.setInnerContent('Cutting Board and Film Room are archived alpha builds under AGPL-3.0. <br><a class="button button-primary" href="https://apps.ninochavez.co/lightpost/">Get Lightpost Studio for Mac</a>', { html: true });
+          } });
+      }
+      return html
         .on('a', new AttrRewriter('href', prefix))
         .on('link', new AttrRewriter('href', prefix))
         .on('area', new AttrRewriter('href', prefix))

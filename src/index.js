@@ -70,9 +70,16 @@ export default {
 
       const rest = url.pathname.slice(prefix.length) || '/';
       const upstream = new URL(rest + url.search, origin);
+      const archive = prefix === '/cutting-board' && rest === '/';
+      const headers = new Headers(request.headers);
+      // The archive changes independently of the original page's validators.
+      if (archive) {
+        headers.delete('If-None-Match');
+        headers.delete('If-Modified-Since');
+      }
       const res = await fetch(upstream, {
         method: request.method,
-        headers: request.headers,
+        headers,
         redirect: 'manual',
       });
 
@@ -82,7 +89,10 @@ export default {
       const out = new Response(res.body, res);
       const html = new HTMLRewriter();
       // Preserve the original artifact facts, source, checksums and download links.
-      if (prefix === '/cutting-board' && rest === '/' && res.ok) {
+      if (archive && res.ok) {
+        out.headers.delete('ETag');
+        out.headers.delete('Last-Modified');
+        out.headers.set('Cache-Control', 'no-store');
         html.on('title', { element(el) { el.setInnerContent('Older downloads | Cutting Board and Film Room'); } })
           .on('header.site-header, main > section:not(#install), meta[property^="og:"], meta[name="description"], meta[name^="twitter:"]', {
             element(el) { el.remove(); },
